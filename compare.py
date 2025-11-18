@@ -107,6 +107,16 @@ def compute_total_forces(cells, radii, weights):
 
 #  Run benchmarks 
 for Ncells in cell_counts:
+    N = int(max(64, min(512, np.ceil(np.sqrt(Ncells)) * 4)))
+    dx = L / N
+    print(f"\n=== Benchmarking with {Ncells} cells | PM grid size: {N}x{N} ===")
+
+    # Recompute FFT wave numbers for this N
+    kx = 2 * np.pi * fftfreq(N, d=dx)
+    ky = 2 * np.pi * fftfreq(N, d=dx)
+    kx, ky = np.meshgrid(kx, ky)
+    k2 = kx**2 + ky**2
+    k2[0, 0] = 1e-10
     cells, masses, radii, weights = init_cells(Ncells)
     
     # PM timing
@@ -142,6 +152,6 @@ plt.title("PM vs Naive computation time")
 plt.legend()
 plt.grid(True)
 plt.tight_layout()
-plt.savefig("computation_time_comparison.png", dpi=150)
+plt.savefig("computation_time_comparison_gridchange.png", dpi=150)
 print("Figure saved as computation_time_comparison.png")
 

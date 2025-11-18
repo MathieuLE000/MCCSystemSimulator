@@ -10,7 +10,7 @@ L = 10.0             # Domain size
 dx = L / N
 dt = 0.005
 steps = 1000
-Ncells = 2000  
+Ncells = 10000  
 rseed = 1
 G = 1.0              # Attraction strength
 SAVE_FRAMES = False  # Set to True to generate PNGs during run, slows down simulation
@@ -86,7 +86,7 @@ def calc_volume_exclusion(target_pos, target_radius, cell_pos, cell_radius):
     else:
         return 0.0, 0.0
 
-os.makedirs("frames", exist_ok=True)
+#os.makedirs("frames", exist_ok=True)
 
 # Simulation
 print("Starting simulation...")
@@ -128,4 +128,5 @@ total_time = end_time - start_time
 print(f"Simulation completed in {total_time:.2f} s "
       f"({total_time/steps:.4f} s/step)")
 
-#graph to compare time taken with naive.py
+#graph to compare time with number of grids
+#evaluaate accuracy by comparing final positions

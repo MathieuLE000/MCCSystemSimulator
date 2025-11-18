@@ -6,7 +6,7 @@ import time, os
 # --- Simulation parameters ---
 L = 10.0           # domain size
 Ncells = 500        # number of cells
-steps = 2000       # simulation steps
+steps = 200       # simulation steps
 DT = 0.005          # time step
 rseed = 1          # random seed
 SAVE_FRAMES = False
