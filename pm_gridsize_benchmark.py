@@ -8,7 +8,7 @@ from numba import njit
 L = 10.0
 dt = 0.005
 steps = 200
-Ncells = 2000
+Ncells = 500
 G = 1.0
 DT = 0.005          # time step
 REVERSE_LAMBDA = 1.0        # controls attraction range (exp decay)
@@ -168,14 +168,14 @@ print(f"\nNaive pairwise time (REAL model): {naive_time:.2f} s")
 # Plot results
 plt.figure(figsize=(6,4))
 plt.plot(grid_sizes, pm_times, 'o-', linewidth=2, label="PM algorithm")
-plt.hlines(naive_time, grid_sizes[0], grid_sizes[-1], colors='r', linestyles='--', label="Naive pairwise")
+plt.hlines(naive_time, grid_sizes[0], grid_sizes[-1], colors='r', linestyles='--', label="Naive pairwise (same number of cells)")
 plt.xlabel("Grid size (N)")
 plt.ylabel("Computation time (s)")
 plt.title(f"PM computation time vs grid size ({Ncells} cells, {steps} steps)")
 plt.grid(True)
 plt.legend()
 plt.tight_layout()
-plt.savefig("gridsize2000cells.png", dpi=150)
+plt.savefig("gridsize500cells.png", dpi=150)
 plt.show()
 
 print("\nBenchmark completed. Saved figure as pm_gridsize_vs_time.png")

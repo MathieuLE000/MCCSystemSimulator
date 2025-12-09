@@ -5,12 +5,12 @@ import os, time
 import matplotlib.pyplot as plt
 
 # --- Simulation parameters ---
-N = 128              # Grid size
+N = 256              # Grid size
 L = 10.0             # Domain size
 dx = L / N
-dt = 0.005
-steps = 1000
-Ncells = 10000  
+dt = 0.0001
+steps = 3000
+Ncells = 500  
 rseed = 1
 G = 1.0              # Attraction strength
 SAVE_FRAMES = False  # Set to True to generate PNGs during run, slows down simulation
@@ -56,21 +56,42 @@ def deposit_density(cells, masses, N, L, dx):
     return rho
 
 @njit
-def interpolate_force(cells, fx, fy, N, L, dx):
+def build_cell_list(cells, L, rc):
+    """
+    Divide the box into square bins of size rc.
+    Create a list of which particles live in each bin.
+    """
+    M = int(L / rc)
+    head = -np.ones((M, M), dtype=np.int32)
+    linked = -np.ones(len(cells), dtype=np.int32)
+
+    for p in range(len(cells)):
+        x, y = cells[p]
+        i = int((x + L/2) / rc) % M
+        j = int((y + L/2) / rc) % M
+
+        linked[p] = head[j, i]
+        head[j, i] = p
+
+    return head, linked, M
+
+@njit
+def interpolate_force(cells, fx_grid, fy_grid, N, L, dx, radii, rc):
     F = np.zeros_like(cells)
-    F_rep = np.zeros_like(cells)
-    for n in range(cells.shape[0]):
+
+    # PM part: sample grid
+    for n in range(len(cells)):
         x, y = cells[n]
         i = int((x + L/2) / dx) % N
         j = int((y + L/2) / dx) % N
-        fxrep, fyrep = calc_volume_exclusion(cells[j], radii[j], cells[i], radii[i])
-        F_rep[i, 0] += fxrep
-        F_rep[i, 1] += fyrep
-        F_rep[j, 0] -= fxrep   # Newton's 3rd law
-        F_rep[j, 1] -= fyrep
-        F[n, 0] = fx[j, i]
-        F[n, 1] = fy[j, i]
-    return F - F_rep
+        F[n, 0] = fx_grid[j, i]
+        F[n, 1] = fy_grid[j, i]
+
+    # Add repulsion
+    F -= repulsion_neighborlist(cells, radii, L, rc)
+
+    return F
+
 
 
 @njit
@@ -86,6 +107,37 @@ def calc_volume_exclusion(target_pos, target_radius, cell_pos, cell_radius):
     else:
         return 0.0, 0.0
 
+@njit
+def repulsion_neighborlist(cells, radii, L, rc):
+    head, linked, M = build_cell_list(cells, L, rc)
+    F_rep = np.zeros_like(cells)
+
+    for j in range(M):
+        for i in range(M):
+            # Loop over 3×3 neighbor bins
+            for dj in (-1, 0, 1):
+                for di in (-1, 0, 1):
+                    ni = (i + di) % M
+                    nj = (j + dj) % M
+
+                    p1 = head[j, i]
+                    while p1 != -1:
+                        p2 = head[nj, ni]
+                        while p2 != -1:
+
+                            if p2 > p1:   # avoid double counting
+                                fx, fy = calc_volume_exclusion(
+                                    cells[p1], radii[p1],
+                                    cells[p2], radii[p2]
+                                )
+                                F_rep[p1, 0] += fx
+                                F_rep[p1, 1] += fy
+                                F_rep[p2, 0] -= fx
+                                F_rep[p2, 1] -= fy
+                            p2 = linked[p2]
+                        p1 = linked[p1]
+    return F_rep
+
 #os.makedirs("frames", exist_ok=True)
 
 # Simulation
@@ -100,9 +152,9 @@ for step in range(steps):
     phi = np.real(ifft2(-fft2(rho) / k2))
     fx = (np.roll(phi, -1, axis=1) - np.roll(phi, 1, axis=1)) * (-0.5 / dx)
     fy = (np.roll(phi, -1, axis=0) - np.roll(phi, 1, axis=0)) * (-0.5 / dx)
-
+    rc = 2.0 * np.max(radii)   # neighbor bin size (or 2R)
     # Interpolate and update positions
-    F = interpolate_force(cells, fx, fy, N, L, dx)
+    F = interpolate_force(cells, fx, fy, N, L, dx, radii, rc)
 
     cells += G * F * dt
 
@@ -122,7 +174,7 @@ for step in range(steps):
         plt.tight_layout()
         plt.savefig(f"frames/frame_{step:04d}.png", dpi=120)
         plt.close()
-np.save("cell_positions.npy", positions)
+np.save("pm_cell_positions.npy", positions)
 end_time = time.time()
 total_time = end_time - start_time
 print(f"Simulation completed in {total_time:.2f} s "
